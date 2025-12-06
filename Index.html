@@ -1,0 +1,597 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Company Checkbook / GL Ledger</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <style>
+    * {
+      box-sizing: border-box;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+    body {
+      margin: 0;
+      padding: 16px;
+      background: #f4f4f4;
+    }
+    .app {
+      max-width: 1100px;
+      margin: 0 auto;
+      background: #ffffff;
+      padding: 20px;
+      border-radius: 10px;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+    }
+    h1 {
+      margin-top: 0;
+      font-size: 1.8rem;
+      text-align: center;
+    }
+    .row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-bottom: 16px;
+      align-items: center;
+    }
+    .field {
+      display: flex;
+      flex-direction: column;
+      flex: 1 1 150px;
+      min-width: 130px;
+    }
+    .field.wide {
+      flex: 2 1 250px;
+    }
+    label {
+      font-size: 0.9rem;
+      font-weight: 600;
+    }
+    input, select, button, textarea {
+      padding: 8px 10px;
+      border-radius: 6px;
+      border: 1px solid #ccc;
+      font-size: 0.95rem;
+    }
+    input:focus, select:focus, button:focus, textarea:focus {
+      outline: none;
+      border-color: #555;
+    }
+    button {
+      cursor: pointer;
+      border: none;
+      font-weight: 600;
+    }
+    .btn-primary {
+      background: #2563eb;
+      color: white;
+    }
+    .btn-secondary {
+      background: #e5e7eb;
+      color: #111827;
+    }
+    .btn-danger {
+      background: #dc2626;
+      color: white;
+    }
+    .btn-small {
+      font-size: 0.8rem;
+      padding: 4px 8px;
+      border-radius: 999px;
+    }
+    .summary {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin: 16px 0;
+    }
+    .summary-card {
+      flex: 1 1 150px;
+      min-width: 150px;
+      background: #f9fafb;
+      border-radius: 10px;
+      padding: 10px 12px;
+      border: 1px solid #e5e7eb;
+    }
+    .summary-card .label {
+      font-size: 0.8rem;
+      color: #6b7280;
+    }
+    .summary-card .value {
+      font-size: 1.1rem;
+      font-weight: 700;
+      margin-top: 4px;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 12px;
+    }
+    th, td {
+      padding: 8px 6px;
+      font-size: 0.9rem;
+      border-bottom: 1px solid #e5e7eb;
+      text-align: left;
+      vertical-align: top;
+    }
+    th {
+      background: #f9fafb;
+      font-weight: 600;
+    }
+    tr:nth-child(even) td {
+      background: #fdfdfd;
+    }
+    .text-right {
+      text-align: right;
+    }
+    .badge {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 0.75rem;
+    }
+    .badge-deposit {
+      background: #dcfce7;
+      color: #166534;
+    }
+    .badge-payment {
+      background: #fee2e2;
+      color: #991b1b;
+    }
+    .flex-end {
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+      margin-top: 10px;
+      flex-wrap: wrap;
+    }
+    .tiny-text {
+      font-size: 0.75rem;
+      color: #6b7280;
+      margin-top: 4px;
+    }
+    @media (max-width: 700px) {
+      th, td {
+        font-size: 0.8rem;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <h1>Company Checkbook / GL Ledger</h1>
+
+    <!-- Starting Balance -->
+    <div class="row">
+      <div class="field">
+        <label for="starting-balance">Starting Balance</label>
+        <input type="number" step="0.01" id="starting-balance" />
+        <span class="tiny-text">Beginning balance before company transactions.</span>
+      </div>
+      <div class="field" style="max-width: 220px;">
+        <label>&nbsp;</label>
+        <button class="btn-secondary" id="save-starting-balance">Save Starting Balance</button>
+      </div>
+    </div>
+
+    <!-- Summary cards -->
+    <div class="summary">
+      <div class="summary-card">
+        <div class="label">Current Balance</div>
+        <div class="value" id="current-balance">$0.00</div>
+      </div>
+      <div class="summary-card">
+        <div class="label">Total Deposits</div>
+        <div class="value" id="total-deposits">$0.00</div>
+      </div>
+      <div class="summary-card">
+        <div class="label">Total Payments</div>
+        <div class="value" id="total-payments">$0.00</div>
+      </div>
+      <div class="summary-card">
+        <div class="label">Transactions</div>
+        <div class="value" id="transaction-count">0</div>
+      </div>
+    </div>
+
+    <hr />
+
+    <!-- Add Transaction Form -->
+    <h2 style="font-size:1.2rem;">Add Transaction</h2>
+
+    <div class="row">
+      <div class="field">
+        <label for="date">Date</label>
+        <input type="date" id="date" />
+      </div>
+      <div class="field wide">
+        <label for="description">Description</label>
+        <input type="text" id="description" placeholder="e.g., Linen delivery, Owner payment, Utilities" />
+      </div>
+      <div class="field">
+        <label for="type">Type</label>
+        <select id="type">
+          <option value="payment">Payment (-)</option>
+          <option value="deposit">Deposit (+)</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="amount">Amount</label>
+        <input type="number" step="0.01" id="amount" placeholder="0.00" />
+      </div>
+    </div>
+
+    <div class="row">
+      <div class="field">
+        <label for="gl-code">GL Code</label>
+        <input type="text" id="gl-code" placeholder="e.g., 7050, 8100" />
+      </div>
+      <div class="field">
+        <label for="department">Department</label>
+        <select id="department">
+          <option value="">-- Select --</option>
+          <option value="Front Desk">Front Desk</option>
+          <option value="Housekeeping">Housekeeping</option>
+          <option value="Engineering">Engineering</option>
+          <option value="F&B">F&B</option>
+          <option value="Admin">Admin</option>
+          <option value="Sales/Marketing">Sales/Marketing</option>
+          <option value="Other">Other</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="category">Category</label>
+        <select id="category">
+          <option value="">-- Select --</option>
+          <option value="Revenue">Revenue</option>
+          <option value="Supplies">Supplies</option>
+          <option value="Maintenance">Maintenance</option>
+          <option value="Utilities">Utilities</option>
+          <option value="Payroll">Payroll</option>
+          <option value="Fees">Fees</option>
+          <option value="Other Expense">Other Expense</option>
+          <option value="Transfer">Transfer</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="check-number">Check # (optional)</label>
+        <input type="text" id="check-number" placeholder="e.g., 1012" />
+      </div>
+    </div>
+
+    <div class="row">
+      <div class="field" style="flex: 1 1 100%;">
+        <label for="comments">Comments / Notes</label>
+        <textarea id="comments" rows="2" placeholder="Vendor, purpose, invoice #, approvals, etc."></textarea>
+      </div>
+    </div>
+
+    <div class="flex-end">
+      <button class="btn-secondary" id="clear-form">Clear Form</button>
+      <button class="btn-primary" id="add-transaction">Add Transaction</button>
+    </div>
+
+    <!-- Transaction List -->
+    <h2 style="font-size:1.2rem; margin-top:24px;">Transactions</h2>
+    <div class="tiny-text">
+      Newest transactions appear at the top. Data is saved automatically in this browser (localStorage).
+    </div>
+
+    <table id="transactions-table">
+      <thead>
+        <tr>
+          <th>Date</th>
+          <th>Description</th>
+          <th>Type</th>
+          <th class="text-right">Amount</th>
+          <th>GL Code</th>
+          <th>Department</th>
+          <th>Category</th>
+          <th>Check #</th>
+          <th>Comments</th>
+          <th></th>
+        </tr>
+      </thead>
+      <tbody id="transactions-body">
+        <!-- Filled by JS -->
+      </tbody>
+    </table>
+
+    <div class="flex-end">
+      <button class="btn-secondary btn-small" id="export-csv">Export CSV</button>
+      <button class="btn-danger btn-small" id="clear-all">Clear ALL Data</button>
+    </div>
+
+    <p class="tiny-text">
+      Note: This version is still single-device (browser) only. For a shared “company ledger”
+      across users, we’d later connect this to a central database.
+    </p>
+  </div>
+
+  <script>
+    const STORAGE_KEY = "company_checkbook_gl_v1";
+
+    function loadData() {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (!raw) {
+        return { startingBalance: 0, transactions: [] };
+      }
+      try {
+        const parsed = JSON.parse(raw);
+        return {
+          startingBalance: parsed.startingBalance || 0,
+          transactions: Array.isArray(parsed.transactions) ? parsed.transactions : []
+        };
+      } catch (e) {
+        console.error("Error parsing data", e);
+        return { startingBalance: 0, transactions: [] };
+      }
+    }
+
+    function saveData(data) {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+    }
+
+    function formatCurrency(num) {
+      const n = Number(num) || 0;
+      return n.toLocaleString(undefined, { style: "currency", currency: "USD" });
+    }
+
+    function render() {
+      const data = loadData();
+      document.getElementById("starting-balance").value = data.startingBalance.toFixed(2);
+
+      let balance = data.startingBalance;
+      let totalDeposits = 0;
+      let totalPayments = 0;
+
+      const sorted = [...data.transactions].sort((a, b) => {
+        const d1 = a.date || "";
+        const d2 = b.date || "";
+        if (d1 === d2) {
+          return (b.createdAt || 0) - (a.createdAt || 0);
+        }
+        return d2.localeCompare(d1);
+      });
+
+      const tbody = document.getElementById("transactions-body");
+      tbody.innerHTML = "";
+
+      sorted.forEach((tx) => {
+        const amount = Number(tx.amount) || 0;
+        if (tx.type === "deposit") {
+          totalDeposits += amount;
+          balance += amount;
+        } else if (tx.type === "payment") {
+          totalPayments += amount;
+          balance -= amount;
+        }
+
+        const tr = document.createElement("tr");
+
+        const tdDate = document.createElement("td");
+        tdDate.textContent = tx.date || "";
+        tr.appendChild(tdDate);
+
+        const tdDesc = document.createElement("td");
+        tdDesc.textContent = tx.description || "";
+        tr.appendChild(tdDesc);
+
+        const tdType = document.createElement("td");
+        const badge = document.createElement("span");
+        badge.classList.add("badge");
+        if (tx.type === "deposit") {
+          badge.classList.add("badge-deposit");
+          badge.textContent = "Deposit";
+        } else {
+          badge.classList.add("badge-payment");
+          badge.textContent = "Payment";
+        }
+        tdType.appendChild(badge);
+        tr.appendChild(tdType);
+
+        const tdAmount = document.createElement("td");
+        tdAmount.classList.add("text-right");
+        tdAmount.textContent = formatCurrency(amount * (tx.type === "payment" ? -1 : 1));
+        tr.appendChild(tdAmount);
+
+        const tdGL = document.createElement("td");
+        tdGL.textContent = tx.glCode || "";
+        tr.appendChild(tdGL);
+
+        const tdDept = document.createElement("td");
+        tdDept.textContent = tx.department || "";
+        tr.appendChild(tdDept);
+
+        const tdCat = document.createElement("td");
+        tdCat.textContent = tx.category || "";
+        tr.appendChild(tdCat);
+
+        const tdCheck = document.createElement("td");
+        tdCheck.textContent = tx.checkNumber || "";
+        tr.appendChild(tdCheck);
+
+        const tdComments = document.createElement("td");
+        tdComments.textContent = tx.comments || "";
+        tr.appendChild(tdComments);
+
+        const tdActions = document.createElement("td");
+        const delBtn = document.createElement("button");
+        delBtn.textContent = "Delete";
+        delBtn.className = "btn-danger btn-small";
+        delBtn.addEventListener("click", () => deleteTransaction(tx.id));
+        tdActions.appendChild(delBtn);
+        tr.appendChild(tdActions);
+
+        tbody.appendChild(tr);
+      });
+
+      document.getElementById("current-balance").textContent = formatCurrency(balance);
+      document.getElementById("total-deposits").textContent = formatCurrency(totalDeposits);
+      document.getElementById("total-payments").textContent = formatCurrency(totalPayments);
+      document.getElementById("transaction-count").textContent = String(sorted.length);
+    }
+
+    function addTransaction() {
+      const date = document.getElementById("date").value;
+      const description = document.getElementById("description").value.trim();
+      const type = document.getElementById("type").value;
+      const amountStr = document.getElementById("amount").value;
+      const glCode = document.getElementById("gl-code").value.trim();
+      const department = document.getElementById("department").value;
+      const category = document.getElementById("category").value;
+      const checkNumber = document.getElementById("check-number").value.trim();
+      const comments = document.getElementById("comments").value.trim();
+
+      const amount = Number(amountStr);
+
+      if (!date) {
+        alert("Please enter a date.");
+        return;
+      }
+      if (!description) {
+        alert("Please enter a description.");
+        return;
+      }
+      if (!amountStr || isNaN(amount) || amount <= 0) {
+        alert("Please enter a valid amount greater than 0.");
+        return;
+      }
+
+      const data = loadData();
+      const newTx = {
+        id: Date.now().toString() + "_" + Math.random().toString(36).substr(2, 5),
+        date,
+        description,
+        type,
+        amount: amount,
+        glCode,
+        department,
+        category,
+        checkNumber,
+        comments,
+        createdAt: Date.now()
+      };
+
+      data.transactions.push(newTx);
+      saveData(data);
+      clearForm();
+      render();
+    }
+
+    function deleteTransaction(id) {
+      if (!confirm("Delete this transaction? This cannot be undone.")) return;
+      const data = loadData();
+      data.transactions = data.transactions.filter((tx) => tx.id !== id);
+      saveData(data);
+      render();
+    }
+
+    function clearForm() {
+      const today = new Date().toISOString().split("T")[0];
+      document.getElementById("date").value = today;
+      document.getElementById("description").value = "";
+      document.getElementById("type").value = "payment";
+      document.getElementById("amount").value = "";
+      document.getElementById("gl-code").value = "";
+      document.getElementById("department").value = "";
+      document.getElementById("category").value = "";
+      document.getElementById("check-number").value = "";
+      document.getElementById("comments").value = "";
+    }
+
+    function saveStartingBalance() {
+      const val = Number(document.getElementById("starting-balance").value);
+      if (isNaN(val)) {
+        alert("Please enter a valid number for the starting balance.");
+        return;
+      }
+      const data = loadData();
+      data.startingBalance = val;
+      saveData(data);
+      render();
+    }
+
+    function clearAllData() {
+      if (!confirm("Clear ALL data (starting balance + transactions)?")) return;
+      localStorage.removeItem(STORAGE_KEY);
+      render();
+    }
+
+    function exportCSV() {
+      const data = loadData();
+      const rows = [];
+      rows.push(["Starting Balance", data.startingBalance]);
+      rows.push([]);
+      rows.push([
+        "Date",
+        "Description",
+        "Type",
+        "Amount",
+        "GL Code",
+        "Department",
+        "Category",
+        "Check #",
+        "Comments"
+      ]);
+
+      data.transactions.forEach((tx) => {
+        rows.push([
+          tx.date || "",
+          tx.description || "",
+          tx.type || "",
+          tx.amount != null ? tx.amount : "",
+          tx.glCode || "",
+          tx.department || "",
+          tx.category || "",
+          tx.checkNumber || "",
+          (tx.comments || "").replace(/\r?\n/g, " ")
+        ]);
+      });
+
+      const csvContent = rows
+        .map(r =>
+          r
+            .map(field => {
+              const f = field == null ? "" : String(field);
+              if (f.includes(",") || f.includes('"') || f.includes("\n")) {
+                return '"' + f.replace(/"/g, '""') + '"';
+              }
+              return f;
+            })
+            .join(",")
+        )
+        .join("\n");
+
+      const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      const today = new Date().toISOString().split("T")[0];
+      a.download = "company_checkbook_gl_" + today + ".csv";
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    }
+
+    document.getElementById("add-transaction").addEventListener("click", addTransaction);
+    document.getElementById("clear-form").addEventListener("click", clearForm);
+    document.getElementById("save-starting-balance").addEventListener("click", saveStartingBalance);
+    document.getElementById("clear-all").addEventListener("click", clearAllData);
+    document.getElementById("export-csv").addEventListener("click", exportCSV);
+
+    window.addEventListener("load", () => {
+      const data = loadData();
+      if (!data.transactions.length && !data.startingBalance) {
+        document.getElementById("starting-balance").value = "0.00";
+      }
+      const today = new Date().toISOString().split("T")[0];
+      if (!document.getElementById("date").value) {
+        document.getElementById("date").value = today;
+      }
+      render();
+    });
+  </script>
+</body>
+</html>
